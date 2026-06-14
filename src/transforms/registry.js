@@ -6,6 +6,7 @@ const applications = require("./applications");
 const layouts = require("./layouts");
 const globalValueSets = require("./global-value-sets");
 const workflows = require("./workflows");
+const emptyObjectContainers = require("./empty-object-containers");
 
 const TRANSFORMS = [
   sites,
@@ -16,6 +17,7 @@ const TRANSFORMS = [
   layouts,
   globalValueSets,
   workflows,
+  emptyObjectContainers,
 ];
 
 module.exports = {

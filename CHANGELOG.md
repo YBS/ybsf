@@ -9,6 +9,11 @@ Release process and branching conventions are described in [docs/release-process
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-06-14
+
+### Fixed
+- Retrieve now creates deterministic empty object container stubs when `manifest/package.xml` includes a `Workflow`, `SharingRules`, `AssignmentRules`, or `AutoResponseRules` member but Salesforce CLI retrieve writes no corresponding source file. This keeps manifest-driven deploy validation from failing on standard-object containers that contain only managed-package content.
+
 ## [0.3.2] - 2026-05-14
 
 ### Fixed
