@@ -48,6 +48,7 @@ Required object cleanup includes:
 - removing object child files that are out of scope within kept objects
 - removing out-of-scope object-scoped files such as layouts, quick actions, object translations, sharing rules, topics, tabs, and workflows
 - trimming granular sharing, assignment, auto-response, and workflow nodes when their parent object stays in scope but the granular member does not
+- creating deterministic empty object container files when the manifest includes a `Workflow`, `SharingRules`, `AssignmentRules`, or `AutoResponseRules` member but Salesforce retrieve omits the corresponding source file because all children were filtered out
 
 These required transforms are always on because they restore manifest parity.
 
