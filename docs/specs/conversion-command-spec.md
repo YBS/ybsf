@@ -63,6 +63,7 @@ ybsf convert-config [--input-dir <path>] [--output-dir <path>] [--target-org <or
   - `processingRules.optionalProcessing` with defaults:
     - `removeSiteUserDomains = true`
     - `removeProfileInactiveComponents = false`
+    - `removeDisabledFlowAccesses = true`
     - `sortObjectActionOverrides = true`
     - `sortApplicationOverrides = true`
     - `sortLayoutPlatformActionListItems = true`

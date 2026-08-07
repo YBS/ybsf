@@ -437,6 +437,9 @@
         "removeProfileInactiveComponents": {
           "type": "boolean"
         },
+        "removeDisabledFlowAccesses": {
+          "type": "boolean"
+        },
         "sortObjectActionOverrides": {
           "type": "boolean"
         },

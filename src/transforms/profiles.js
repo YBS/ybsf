@@ -70,6 +70,7 @@ async function runProfilesTransform({ config, manifestMembersByType, forceAppDir
         applyProfileScopeCleanup: true,
         includePseudoObjects,
         removeProfileInactiveComponents: optionalProcessing.removeProfileInactiveComponents,
+        removeDisabledFlowAccesses: optionalProcessing.removeDisabledFlowAccesses,
       }
     );
 

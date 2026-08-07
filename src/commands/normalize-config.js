@@ -758,6 +758,9 @@ function sortConfig(config) {
     removeProfileInactiveComponents: Boolean(
       config.processingRules.optionalProcessing.removeProfileInactiveComponents
     ),
+    removeDisabledFlowAccesses: Boolean(
+      config.processingRules.optionalProcessing.removeDisabledFlowAccesses
+    ),
     sortObjectActionOverrides: Boolean(config.processingRules.optionalProcessing.sortObjectActionOverrides),
     sortApplicationOverrides: Boolean(config.processingRules.optionalProcessing.sortApplicationOverrides),
     sortLayoutPlatformActionListItems: Boolean(

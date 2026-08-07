@@ -77,6 +77,7 @@ ybsf normalize-config [--config ybsf-metadata-config.json] [--target-org <org-al
     - ensure `processingRules.optionalProcessing` exists and normalize supported action keys:
       - `removeSiteUserDomains`
       - `removeProfileInactiveComponents`
+      - `removeDisabledFlowAccesses`
       - `sortObjectActionOverrides`
       - `sortApplicationOverrides`
       - `sortLayoutPlatformActionListItems`

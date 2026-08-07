@@ -29,6 +29,7 @@ This config intentionally excludes auth/login/org-specific connection values.
     "optionalProcessing": {
       "removeSiteUserDomains": true,
       "removeProfileInactiveComponents": false,
+      "removeDisabledFlowAccesses": true,
       "sortObjectActionOverrides": true,
       "sortApplicationOverrides": true,
       "sortLayoutPlatformActionListItems": true,
@@ -60,6 +61,7 @@ This config intentionally excludes auth/login/org-specific connection values.
   - `optionalProcessing` (object, required in newly generated configs; defaults applied when omitted)
     - `removeSiteUserDomains` (boolean)
     - `removeProfileInactiveComponents` (boolean, default `false`)
+    - `removeDisabledFlowAccesses` (boolean, default `true`)
     - `sortObjectActionOverrides` (boolean)
     - `sortApplicationOverrides` (boolean)
     - `sortLayoutPlatformActionListItems` (boolean)
