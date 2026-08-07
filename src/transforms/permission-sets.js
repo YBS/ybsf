@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { applyPermissionPolicies } = require("./helpers/user-permissions");
 const { getMemberName } = require("./helpers/xml-utils");
+const { resolveOptionalProcessing } = require("../config/optional-processing");
 
 function listPermissionSetFiles(dirPath) {
   if (!fs.existsSync(dirPath)) {
@@ -36,6 +37,7 @@ async function runPermissionSetsTransform({ config, manifestMembersByType, force
       ? config.processingRules.userPermissionsPolicy
       : { mode: "all", members: [] };
   const excludedStandardFields = new Set(config.processingRules.excludeStandardFields || []);
+  const optionalProcessing = resolveOptionalProcessing(config);
 
   const members = manifestMembersByType.get("PermissionSet") || [];
   const includeAll = members.includes("*");
@@ -58,7 +60,10 @@ async function runPermissionSetsTransform({ config, manifestMembersByType, force
       userPermissionsPolicy,
       manifestMembersByType,
       excludedStandardFields,
-      { applyProfileScopeCleanup: false }
+      {
+        applyProfileScopeCleanup: false,
+        removeDisabledFlowAccesses: optionalProcessing.removeDisabledFlowAccesses,
+      }
     );
 
     summary.scannedFiles += 1;

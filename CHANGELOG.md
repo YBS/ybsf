@@ -9,6 +9,11 @@ Release process and branching conventions are described in [docs/release-process
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-08-07
+
+### Added
+- Default-on `processingRules.optionalProcessing.removeDisabledFlowAccesses` cleanup for Profiles and Permission Sets. It removes `<flowAccesses>` entries whose `<enabled>` value is `false` to prevent migration diffs caused by inconsistent Salesforce retrieve behavior; set the option to `false` to opt out.
+
 ## [0.3.3] - 2026-06-14
 
 ### Fixed

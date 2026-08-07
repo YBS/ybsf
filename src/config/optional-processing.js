@@ -1,6 +1,7 @@
 const OPTIONAL_PROCESSING_DEFAULTS = Object.freeze({
   removeSiteUserDomains: true,
   removeProfileInactiveComponents: false,
+  removeDisabledFlowAccesses: true,
   sortObjectActionOverrides: true,
   sortApplicationOverrides: true,
   sortLayoutPlatformActionListItems: true,

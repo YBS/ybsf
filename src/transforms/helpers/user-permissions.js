@@ -167,6 +167,17 @@ function removeOutOfScopeFlowAccessesNodes(root, manifestMembersByType) {
   return { removedCount };
 }
 
+function removeDisabledFlowAccessesNodes(root) {
+  let removedCount = 0;
+  for (const node of getDirectChildrenByTag(root, "flowAccesses")) {
+    if (hasDirectChildWithExactText(node, "enabled", "false")) {
+      root.removeChild(node);
+      removedCount += 1;
+    }
+  }
+  return { removedCount };
+}
+
 function removeOutOfScopeLayoutAssignmentsNodes(root, manifestMembersByType, includePseudoObjects = []) {
   if (!manifestMembersByType || typeof manifestMembersByType.get !== "function") {
     return { removedCount: 0 };
@@ -317,6 +328,7 @@ function applyPermissionPolicies(
       removedRecordTypeVisibilities: 0,
       removedLayoutAssignments: 0,
       removedFlowAccesses: 0,
+      removedDisabledFlowAccesses: 0,
       removedFieldPermissions: 0,
       changed: false,
     };
@@ -324,6 +336,7 @@ function applyPermissionPolicies(
 
   const applyProfileScopeCleanup = Boolean(options.applyProfileScopeCleanup);
   const removeProfileInactiveComponents = Boolean(options.removeProfileInactiveComponents);
+  const removeDisabledFlowAccesses = Boolean(options.removeDisabledFlowAccesses);
   const includePseudoObjects = Array.isArray(options.includePseudoObjects)
     ? options.includePseudoObjects
     : [];
@@ -339,10 +352,15 @@ function applyPermissionPolicies(
     applyProfileScopeCleanup
       ? removeOutOfScopeLayoutAssignmentsNodes(root, manifestMembersByType, includePseudoObjects)
       : { removedCount: 0 };
-  const { removedCount: removedFlowAccesses } =
+  const { removedCount: removedOutOfScopeFlowAccesses } =
     applyProfileScopeCleanup
       ? removeOutOfScopeFlowAccessesNodes(root, manifestMembersByType)
       : { removedCount: 0 };
+  const { removedCount: removedDisabledFlowAccesses } =
+    removeDisabledFlowAccesses
+      ? removeDisabledFlowAccessesNodes(root)
+      : { removedCount: 0 };
+  const removedFlowAccesses = removedOutOfScopeFlowAccesses + removedDisabledFlowAccesses;
   const { removedCount: removedObjectScopedFieldPermissions } =
     removeOutOfScopeFieldPermissionNodes(root, manifestMembersByType);
   const { removedCount: removedExplicitStandardFieldPermissions } =
@@ -368,6 +386,7 @@ function applyPermissionPolicies(
     removedRecordTypeVisibilities,
     removedLayoutAssignments,
     removedFlowAccesses,
+    removedDisabledFlowAccesses,
     removedFieldPermissions: removedObjectScopedFieldPermissions + removedExplicitStandardFieldPermissions,
     changed: cleaned !== originalXml,
   };

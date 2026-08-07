@@ -82,6 +82,15 @@ Optional transformations are controlled by `processingRules.optionalProcessing`.
   - `<tabVisibilities>` where `<visibility>Hidden</visibility>`
   - `<pageAccesses>` where `<enabled>false</enabled>`
 
+### `removeDisabledFlowAccesses`
+- Transforms: `profiles`, `permissionSets`
+- Effect: removes disabled flow access entries that Salesforce can return inconsistently between environments
+- Default: `true`
+- Opt out: set `processingRules.optionalProcessing.removeDisabledFlowAccesses` to `false`
+- XML elements removed from `*.profile-meta.xml` and `*.permissionset-meta.xml`:
+  - `<flowAccesses>` where the direct `<enabled>` value is exactly `false`
+- Enabled entries and entries with a missing or unrecognized `<enabled>` value are preserved.
+
 ### `sortObjectActionOverrides`
 - Transform: `objects`
 - Effect: sorts object action overrides deterministically

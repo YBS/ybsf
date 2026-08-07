@@ -57,6 +57,7 @@ Run transforms in this order:
   - supported optional actions:
     - `removeSiteUserDomains`
     - `removeProfileInactiveComponents`
+    - `removeDisabledFlowAccesses`
     - `sortObjectActionOverrides`
     - `sortApplicationOverrides`
     - `sortLayoutPlatformActionListItems`
@@ -64,6 +65,7 @@ Run transforms in this order:
     - `sortWorkflowTimeTriggers`
     - `sortPicklistDependencies`
   - `removeProfileInactiveComponents` is profile-only and defaults to `false` because it can create large one-time compaction diffs.
+  - `removeDisabledFlowAccesses` applies to profiles and permission sets and defaults to `true` because Salesforce can return disabled flow access entries inconsistently between environments.
 
 ## Idempotence Requirement
 - Pipeline must be idempotent:
@@ -114,6 +116,10 @@ Run transforms in this order:
   - remove entries whose record type is outside manifest `RecordType` scope.
 - Profile `flowAccesses` filtering rules:
   - remove entries for flows outside manifest `Flow` scope.
+- Profile/PermissionSet disabled `flowAccesses` filtering rules:
+  - when `removeDisabledFlowAccesses` is `true`, remove entries whose direct `enabled` value is exactly `false`;
+  - preserve enabled entries and entries whose direct `enabled` value is missing or unrecognized;
+  - default the option to `true`, with explicit `false` available as an opt-out.
 - Optional picklist dependency sorting:
   - when `sortPicklistDependencies` is `true`, sort `Picklist` and `MultiselectPicklist` field `valueSettings` by `valueName`;
   - sort repeated `controllingFieldValue` entries inside each `valueSettings` by text value.
@@ -123,5 +129,6 @@ Run transforms in this order:
 - API drift policy:
   - do not add transforms that strip Salesforce-introduced metadata fields solely to reduce diffs (for example default/false fields introduced in newer API versions).
   - retain Salesforce-retrieved metadata values unless there is a functional/parity reason to transform them.
+  - exception: the default-on `removeDisabledFlowAccesses` action canonicalizes semantically inactive entries because Salesforce returns them inconsistently across environments; users can opt out explicitly.
 - The pipeline does not consume auth/org connection settings.
 - Legacy `preDeploy` behavior is a no-op; modern implementation should keep an extension hook point for pre-deploy processing even if no custom pre-deploy modules are shipped in v1.
