@@ -9,6 +9,11 @@ Release process and branching conventions are described in [docs/release-process
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-08-07
+
+### Security
+- Updated the transitive `fast-uri` runtime dependency from 3.1.0 to 3.1.5, resolving five high-severity URI normalization and host-confusion advisories.
+
 ## [0.4.0] - 2026-08-07
 
 ### Added
