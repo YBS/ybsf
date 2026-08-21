@@ -14,6 +14,14 @@ function writeFieldFile(rootDir, objectName, fieldName, xml) {
   return filePath;
 }
 
+function writeRecordTypeFile(rootDir, objectName, recordTypeName, xml) {
+  const recordTypesDir = path.join(rootDir, "main", "default", "objects", objectName, "recordTypes");
+  fs.mkdirSync(recordTypesDir, { recursive: true });
+  const filePath = path.join(recordTypesDir, `${recordTypeName}.recordType-meta.xml`);
+  fs.writeFileSync(filePath, xml, "utf8");
+  return filePath;
+}
+
 function buildManifestMembers(fieldNames) {
   return new Map([
     ["CustomObject", ["TestObj__c"]],
@@ -186,6 +194,66 @@ test("objects transform does not rewrite non-picklist field files for picklist d
     assert.equal(fs.readFileSync(filePath, "utf8"), textXml);
     assert.equal(summary.writtenFiles, 0);
     assert.equal(summary.changedFiles, 0);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("objects transform uses Account field scope for PersonAccount record type picklists", async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "ybsf-person-account-record-type-"));
+  const recordTypeXml = [
+    '<RecordType xmlns="http://soap.sforce.com/2006/04/metadata">',
+    "    <fullName>Artist</fullName>",
+    "    <active>true</active>",
+    "    <label>Artist</label>",
+    "    <picklistValues>",
+    "        <picklist>Default_Payment_Channel__c</picklist>",
+    "        <values>",
+    "            <fullName>Accounts Payable</fullName>",
+    "            <default>true</default>",
+    "        </values>",
+    "    </picklistValues>",
+    "    <picklistValues>",
+    "        <picklist>Out_Of_Scope__c</picklist>",
+    "        <values>",
+    "            <fullName>Remove Me</fullName>",
+    "            <default>false</default>",
+    "        </values>",
+    "    </picklistValues>",
+    "    <picklistValues>",
+    "        <picklist>AccountSource</picklist>",
+    "        <values>",
+    "            <fullName>Other</fullName>",
+    "            <default>false</default>",
+    "        </values>",
+    "    </picklistValues>",
+    "</RecordType>",
+    "",
+  ].join("\n");
+
+  try {
+    const filePath = writeRecordTypeFile(tempDir, "PersonAccount", "Artist", recordTypeXml);
+    const summary = await objectsTransform.run({
+      config: {
+        processingRules: {
+          excludeStandardFields: ["Account.AccountSource"],
+          optionalProcessing: {},
+        },
+      },
+      manifestMembersByType: new Map([
+        ["CustomObject", ["PersonAccount"]],
+        ["CustomField", ["Account.Default_Payment_Channel__c"]],
+        ["RecordType", ["PersonAccount.Artist"]],
+      ]),
+      forceAppDir: tempDir,
+    });
+
+    const cleaned = fs.readFileSync(filePath, "utf8");
+    assert.match(cleaned, /Default_Payment_Channel__c/);
+    assert.match(cleaned, /Accounts Payable/);
+    assert.doesNotMatch(cleaned, /Out_Of_Scope__c/);
+    assert.doesNotMatch(cleaned, /AccountSource/);
+    assert.equal(summary.changedFiles, 1);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

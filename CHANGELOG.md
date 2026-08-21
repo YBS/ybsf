@@ -9,6 +9,11 @@ Release process and branching conventions are described in [docs/release-process
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-08-21
+
+### Fixed
+- Person Account record type cleanup now compares custom picklists against their canonical `Account.<field>` manifest names, preventing in-scope custom-field `<picklistValues>` blocks from being removed after retrieve.
+
 ## [0.4.1] - 2026-08-07
 
 ### Security

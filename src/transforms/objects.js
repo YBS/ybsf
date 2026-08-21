@@ -7,7 +7,7 @@ const {
   sortDirectChildElements,
   serializeXml,
 } = require("./helpers/dom-xml");
-const { normalizeActivityFieldName } = require("./helpers/field-scope");
+const { normalizeFieldScopeName } = require("./helpers/field-scope");
 const { resolveOptionalProcessing } = require("../config/optional-processing");
 
 function parseObjectAndMember(typeName, fullMemberName) {
@@ -121,7 +121,7 @@ function filterRecordTypePicklistValuesFile({
           continue;
         }
         const fullFieldName = `${objectName}.${picklistName}`;
-        const normalizedFieldName = normalizeActivityFieldName(fullFieldName);
+        const normalizedFieldName = normalizeFieldScopeName(fullFieldName);
         const isCustomField = picklistName.includes("__");
 
         let remove = false;
@@ -534,7 +534,7 @@ function filterCustomObjectTranslationFile({
       const name = getFirstChildText(child, "name");
       if (name) {
         const fullFieldName = `${objectName}.${name}`;
-        const normalizedFieldName = normalizeActivityFieldName(fullFieldName);
+        const normalizedFieldName = normalizeFieldScopeName(fullFieldName);
         if (
           excludedStandardFields.has(fullFieldName) ||
           excludedStandardFields.has(normalizedFieldName)
@@ -584,7 +584,7 @@ function pruneObjectTranslationFolder({
         }
         const allowSet = customFieldAllowByObject.get(objectName);
         const fullFieldName = `${objectName}.${fieldName}`;
-        const normalizedFieldName = normalizeActivityFieldName(fullFieldName);
+        const normalizedFieldName = normalizeFieldScopeName(fullFieldName);
         const included =
           allowSet &&
           (allowSet.has(fieldName) || allowSet.has(fullFieldName) || allowSet.has(normalizedFieldName));
@@ -593,7 +593,7 @@ function pruneObjectTranslationFolder({
         }
       } else {
         const fullFieldName = `${objectName}.${fieldName}`;
-        const normalizedFieldName = normalizeActivityFieldName(fullFieldName);
+        const normalizedFieldName = normalizeFieldScopeName(fullFieldName);
         const excludedStandard =
           excludedStandardFields.has(fullFieldName) || excludedStandardFields.has(normalizedFieldName);
         if (excludedStandard) {
