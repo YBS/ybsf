@@ -125,6 +125,7 @@ Run transforms in this order:
   - sort repeated `controllingFieldValue` entries inside each `valueSettings` by text value.
 - Object `recordType` filtering rules:
   - for retained `objects/*/recordTypes/*.recordType-meta.xml` files, remove `picklistValues` entries whose backing custom fields are outside manifest `CustomField` scope;
+  - resolve `PersonAccount.<field>` record type picklists against canonical `Account.<field>` manifest members;
   - remove `picklistValues` entries for standard fields listed in `processingRules.excludeStandardFields`.
 - API drift policy:
   - do not add transforms that strip Salesforce-introduced metadata fields solely to reduce diffs (for example default/false fields introduced in newer API versions).

@@ -1,5 +1,5 @@
 const { isMemberIncluded } = require("./xml-utils");
-const { normalizeActivityFieldName } = require("./field-scope");
+const { normalizeFieldScopeName } = require("./field-scope");
 const { normalizePseudoObjectScopes } = require("../../config/pseudo-object-scopes");
 const {
   parseXml,
@@ -74,7 +74,7 @@ function removeOutOfScopeFieldPermissionNodes(root, manifestMembersByType) {
       continue;
     }
     const [objectName, fieldName] = fullFieldName.split(".", 2);
-    const normalizedFieldName = normalizeActivityFieldName(fullFieldName);
+    const normalizedFieldName = normalizeFieldScopeName(fullFieldName);
 
     if (hasCustomObjectScope && !includeAllObjects && !objectAllowSet.has(objectName)) {
       root.removeChild(node);
@@ -114,7 +114,7 @@ function removeExplicitlyExcludedStandardFieldPermissionNodes(root, excludedStan
     if (!fullFieldName) {
       continue;
     }
-    const normalizedFieldName = normalizeActivityFieldName(fullFieldName);
+    const normalizedFieldName = normalizeFieldScopeName(fullFieldName);
     if (!excludedStandardFields.has(fullFieldName) && !excludedStandardFields.has(normalizedFieldName)) {
       continue;
     }
