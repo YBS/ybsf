@@ -11,6 +11,7 @@ const {
   formatSfCommandError,
 } = require("./helpers/command-utils");
 const { createRunArtifactsDir, cleanupRunArtifactsDir } = require("./helpers/run-artifacts");
+const { RETRIEVE_STAGES, parseStageLine } = require("../sf/sf-progress");
 
 function redactSensitiveFields(input) {
   // Mask credential-bearing JSON fields so that artifact files persisted with
@@ -67,6 +68,15 @@ function normalizeProgressLine(line) {
       return null;
     }
     return `Status: ${raw}`;
+  }
+  // CI mode opens with a numbered list of all stages ("1. Preparing retrieve request"); not progress.
+  if (/^\d+\.\s/u.test(text)) {
+    return null;
+  }
+  const stage = parseStageLine(text, RETRIEVE_STAGES);
+  if (stage) {
+    // CI-mode stage line ("▶ Retrieving Metadata…"); only the start of a stage is news.
+    return stage.state === "running" && stage.stage !== "Done" ? `Stage: ${stage.stage}` : null;
   }
   if (text.includes("Preparing retrieve request")) {
     return "Preparing retrieve request";
@@ -222,17 +232,95 @@ async function runSfCommand({ cmdArgs, cwd, artifactsDir, artifactBaseName, onPr
   if (result.status !== 0) {
     const stderrMessage = rawStderr.trim();
     const signalMessage = result.signal ? ` (signal ${result.signal})` : "";
-    throw new Error(
+    const error = new Error(
       stderrMessage.length > 0
         ? stderrMessage
         : `sf command failed with status ${result.status}${signalMessage}`
     );
+    error.stdout = rawStdout;
+    error.stderr = rawStderr;
+    error.status = result.status;
+    error.signal = result.signal;
+    throw error;
   }
 
   return {
     stdout: rawStdout,
     elapsedMs,
   };
+}
+
+const RETRIEVE_SUCCEEDED_PATTERN = /\bStatus:\s*(?:Succeeded|SucceededPartial)\b/u;
+// Failures where files may be missing or half-written: never continue past these.
+const RETRIEVE_WRITE_FAILURE_PATTERN =
+  /EMFILE|ENFILE|too many open files|Component conversion failed|ENOSPC|EACCES|EPERM|ENOENT|kqueue\(\)/iu;
+const SOURCE_TRACKING_FAILURE_PATTERN = /source[\s-]?tracking|SourceTracking|\btracking\b|\bSourceMember\b/iu;
+
+/**
+ * The error block sf printed (from its first "Error ..." line), ignoring
+ * warnings. Falls back to all non-warning stderr lines.
+ */
+function extractSfErrorText(stderr) {
+  const lines = stripAnsi(stderr)
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const start = lines.findIndex((line) => /^Error\b/u.test(line));
+  if (start >= 0) {
+    return lines.slice(start).join("\n");
+  }
+  return lines.filter((line) => !/^[^\p{L}\p{N}]*Warning\b/u.test(line)).join("\n");
+}
+
+/**
+ * Decide what a failed `sf project retrieve start` means for force-app.
+ *
+ * sf retrieves, then writes/converts files, then updates its own source
+ * tracking. When only that last step fails, force-app is complete: ybsf can run
+ * its transforms and rebuild tracking itself (it resets tracking after every
+ * sandbox retrieve). Anything else may leave force-app partial.
+ */
+function classifyRetrieveFailure(err) {
+  const stdout = stripAnsi((err && err.stdout) || "");
+  const stderr = stripAnsi((err && err.stderr) || "");
+  const errorText = extractSfErrorText(stderr) || String((err && err.message) || "");
+  const retrieved = RETRIEVE_SUCCEEDED_PATTERN.test(`${stdout}\n${stderr}`);
+  const writeFailure = RETRIEVE_WRITE_FAILURE_PATTERN.test(`${stdout}\n${stderr}`);
+  const trackingFailure = SOURCE_TRACKING_FAILURE_PATTERN.test(errorText);
+  const firstErrorLine = errorText.split("\n").find(Boolean) || "";
+  return {
+    retrieved,
+    writeFailure,
+    trackingFailure,
+    trackingOnly: retrieved && trackingFailure && !writeFailure,
+    reason: firstErrorLine,
+  };
+}
+
+function describeSfExit(err) {
+  if (err && err.signal) {
+    return `signal ${err.signal}`;
+  }
+  if (err && err.status !== undefined && err.status !== null) {
+    return `exit code ${err.status}`;
+  }
+  return "an error";
+}
+
+function buildRetrieveFailureMessage({ err, classification, clean, forceAppDir, runDir }) {
+  const lines = [];
+  lines.push(`Salesforce CLI retrieve failed (${describeSfExit(err)})${classification.reason ? `: ${classification.reason}` : ""}`);
+  lines.push("");
+  lines.push(`ybsf retrieve did NOT finish. ${forceAppDir} was not post-processed: the post-retrieve transforms and the source-tracking reset did not run.`);
+  if (clean) {
+    lines.push("Because --clean was used, the previous force-app contents were removed before the retrieve.");
+  }
+  lines.push("force-app may contain partial or untransformed files. Do not commit it from this run.");
+  lines.push("Fix the error above, then rerun: ybsf retrieve --clean -o <org>");
+  if (runDir) {
+    lines.push(`Salesforce CLI output was saved to ${runDir}`);
+  }
+  return lines.join("\n");
 }
 
 function clearDirectoryContents(dirPath) {
@@ -335,6 +423,8 @@ async function runRetrieve({ targetOrg, status, debug = false, clean = false }) 
 
   const cwd = process.cwd();
   const runDir = createRunArtifactsDir("ybsf-retrieve", cwd);
+  // Kept on failure even without --debug so the sf error is not lost.
+  let keepRunArtifacts = false;
 
   try {
     const timings = {};
@@ -387,15 +477,20 @@ async function runRetrieve({ targetOrg, status, debug = false, clean = false }) 
   const retrieveStartedAt = Date.now();
   step(`Retrieving metadata from ${targetOrg}`);
   let currentRetrieveStatus = null;
+  let currentRetrieveStage = null;
   const retrieveHeartbeat = setInterval(() => {
     const elapsed = formatDuration(Date.now() - retrieveStartedAt);
+    const parts = [];
     if (currentRetrieveStatus) {
-      step(`retrieve: Status: ${currentRetrieveStatus} (${elapsed})`);
-    } else {
-      step(`retrieve: Waiting (${elapsed})`);
+      parts.push(`Status: ${currentRetrieveStatus}`);
     }
+    if (currentRetrieveStage) {
+      parts.push(currentRetrieveStage);
+    }
+    step(`retrieve: ${parts.length > 0 ? parts.join(" | ") : "Waiting"} (${elapsed})`);
   }, 15_000);
   let retrieveResult = null;
+  let sfTrackingFailure = null;
   try {
     retrieveResult = await runSfCommand({
       cmdArgs: [
@@ -416,11 +511,31 @@ async function runRetrieve({ targetOrg, status, debug = false, clean = false }) 
       onProgress: (line) => {
         if (line.startsWith("Status: ")) {
           currentRetrieveStatus = line.slice("Status: ".length);
+        } else if (line.startsWith("Stage: ")) {
+          currentRetrieveStage = line.slice("Stage: ".length);
+          step(`retrieve: ${currentRetrieveStage}`);
+          return;
         }
         step(`retrieve: ${line}`);
       },
       streamLiveOutput: false,
     });
+  } catch (err) {
+    const classification = classifyRetrieveFailure(err);
+    if (!classification.trackingOnly) {
+      keepRunArtifacts = true;
+      const failure = new Error(
+        buildRetrieveFailureMessage({ err, classification, clean, forceAppDir, runDir })
+      );
+      failure.cause = err;
+      throw failure;
+    }
+    // The metadata came back and was written; only sf's own source-tracking
+    // update failed. ybsf rebuilds tracking itself after the transforms.
+    sfTrackingFailure = classification.reason || "source tracking update failed";
+    step(`retrieve: Salesforce CLI retrieved the metadata but failed to update source tracking (${describeSfExit(err)}): ${sfTrackingFailure}`);
+    step("retrieve: Continuing with post-retrieve transforms; ybsf resets source tracking afterwards");
+    retrieveResult = { stdout: err.stdout || "", elapsedMs: Date.now() - retrieveStartedAt };
   } finally {
     clearInterval(retrieveHeartbeat);
   }
@@ -476,6 +591,13 @@ async function runRetrieve({ targetOrg, status, debug = false, clean = false }) 
   }
   timings.resetTrackingMs = Date.now() - resetTrackingStartedAt;
 
+  const warnings = [...(generateResult.warnings || [])];
+  if (sfTrackingFailure) {
+    warnings.push(
+      `Salesforce CLI failed to update source tracking during the retrieve (${sfTrackingFailure}); ybsf continued with the transforms. Source tracking reset: ${trackingResetOutcome}.`
+    );
+  }
+
   timings.totalMs = Date.now() - startedAt;
   const debugPath = path.join(runDir, "debug.json");
   fs.writeFileSync(
@@ -491,8 +613,9 @@ async function runRetrieve({ targetOrg, status, debug = false, clean = false }) 
         cleanResult,
         trackingResetOutcome,
         trackingResetError,
+        sfTrackingFailure,
         timings,
-      warnings: generateResult.warnings || [],
+      warnings,
       transformResult,
     },
     null,
@@ -511,22 +634,27 @@ async function runRetrieve({ targetOrg, status, debug = false, clean = false }) 
       cleanResult,
       trackingResetOutcome,
       trackingResetError,
+      sfTrackingFailure,
       runDir: debug ? runDir : null,
       debugPath: debug ? debugPath : null,
       timings,
-      warnings: generateResult.warnings || [],
+      warnings,
       transformResult,
       transformErrors,
     };
   } finally {
-    cleanupRunArtifactsDir(runDir, debug);
+    cleanupRunArtifactsDir(runDir, debug || keepRunArtifacts);
   }
 }
 
 module.exports = {
   runRetrieve,
   _private: {
+    buildRetrieveFailureMessage,
     buildTrackingStateDirs,
+    classifyRetrieveFailure,
+    extractSfErrorText,
+    normalizeProgressLine,
     clearDirectoryContents,
     clearRetrieveState,
     clearTrackingStateDirs,

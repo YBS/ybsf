@@ -9,6 +9,20 @@ Release process and branching conventions are described in [docs/release-process
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+### Fixed
+- Deploy and validate-deploy no longer stop partway through Apex tests with Salesforce CLI 2.16x. When run from a terminal, that CLI leaked a `/dev/tty` file handle on every progress redraw until `sf` crashed with `kqueue(): Too many open files` / `MetadataTransferError: ... fetch failed`. `ybsf` now starts every `sf` command with `COLUMNS` and `LINES` set, which avoids the leak.
+- Deploy, validate-deploy, and retrieve show live progress again with Salesforce CLI 2.16x, which prints nothing through a pipe until it exits. `ybsf` now runs `sf` with `CI=true`, so progress arrives as plain lines, and reads both the new stage lines and the older output format. No Salesforce CLI version detection is needed.
+- If Salesforce CLI exits before a deploy or validation finishes, `ybsf` now says so, keeps polling `sf project deploy report` until the org finishes, and prints the real result instead of stopping.
+- The deploy report printed code coverage warnings as `[object Object]`. They now print as `ClassName: message`, and a failure caused only by coverage lists those warnings in the failure summary.
+- Retrieve no longer leaves raw, untransformed files without explanation when `sf project retrieve start` fails. If only Salesforce CLI's own source-tracking update failed after a successful retrieve, `ybsf` warns and continues with the transforms and its own tracking reset. Any other failure exits 1 with a message that `force-app` was not post-processed, and the run artifacts are kept even without `--debug`.
+- If input ended at the deploy or validate-deploy "Proceed with this target org?" prompt (Ctrl-D, closed pipe), `ybsf` exited silently with code 0. It now treats that as "no", cancels, and exits 1.
+
+### Changed
+- Deploy and validate-deploy progress lines now show the current stage (`Deploying Metadata`, `Running Tests`, ...) with component and test counts instead of `Waiting`.
+- `ybsf deploy` and `ybsf validate-deploy` share one implementation (`src/deploy/run-deploy-command.js`).
+
 ## [0.4.2] - 2026-08-21
 
 ### Fixed
