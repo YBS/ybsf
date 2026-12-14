@@ -156,6 +156,12 @@ Optional transformations are controlled by `processingRules.optionalProcessing`.
 ybsf retrieve --target-org <org-alias>
 ```
 
+## When Salesforce CLI Fails During Retrieve
+`ybsf retrieve` only finishes after its post-retrieve transforms and source-tracking reset have run. If `sf project retrieve start` exits with an error:
+
+- **Only Salesforce CLI's own source-tracking update failed** (the retrieve reported `Status: Succeeded` and the error is about source tracking): `ybsf` prints a warning, continues with the transforms, and rebuilds source tracking itself with `sf project reset tracking`.
+- **Anything else** (request failed, file conversion or write errors such as `EMFILE: too many open files`): `ybsf` stops with exit code 1 and a message saying that `force-app` was not post-processed and may contain partial or untransformed files. Do not commit `force-app` from that run; fix the error and rerun `ybsf retrieve --clean`. The run artifacts under `tmp/ybsf-retrieve-*` are kept even without `--debug` so the Salesforce CLI output is available.
+
 If you are tuning config scope, a common loop is:
 1. `ybsf normalize-config --target-org <org-alias>`
 2. `ybsf generate-manifest --target-org <org-alias>`

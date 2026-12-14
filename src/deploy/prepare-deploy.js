@@ -11,62 +11,13 @@ const {
   formatSfCommandError,
 } = require("../commands/helpers/command-utils");
 const { createRunArtifactsDir, cleanupRunArtifactsDir } = require("../commands/helpers/run-artifacts");
+const { stripAnsi } = require("../sf/sf-progress");
 
 function salesforceLexSort(a, b) {
   if (a === b) {
     return 0;
   }
   return a < b ? -1 : 1;
-}
-
-function stripAnsi(input) {
-  const text = String(input || "");
-  const noCsi = text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "");
-  return noCsi.replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, "");
-}
-
-function normalizeDeployProgressLine(line) {
-  const text = stripAnsi(String(line || "")).trim();
-  if (!text) {
-    return null;
-  }
-
-  const statusMatch = text.match(/^Status:\s*(.+)$/u);
-  if (statusMatch) {
-    const value = statusMatch[1].trim();
-    if (!/[A-Za-z]/.test(value)) {
-      return null;
-    }
-    return `Status: ${value}`;
-  }
-
-  const componentMatch = text.match(/(?:^|^\S+\s+)Components:\s+.+$/u);
-  if (componentMatch) {
-    const normalized = text.replace(/^\S+\s+(Components:\s+.+)$/u, "$1");
-    return normalized.startsWith("Components:") ? normalized : text;
-  }
-
-  const testsMatch = text.match(/(?:^|^\S+\s+)Tests:\s+.+$/u);
-  if (testsMatch) {
-    const normalized = text.replace(/^\S+\s+(Tests:\s+.+)$/u, "$1");
-    return normalized.startsWith("Tests:") ? normalized : text;
-  }
-
-  if (/Running Tests/i.test(text) && /\b\d+(?:\.\d+)?s\b/.test(text)) {
-    return "Tests: Running";
-  }
-
-  const successfulMatch = text.match(/Successful:\s+.+$/u);
-  if (successfulMatch) {
-    return successfulMatch[0].trim();
-  }
-
-  const failedMatch = text.match(/Failed:\s+.+$/u);
-  if (failedMatch) {
-    return failedMatch[0].trim();
-  }
-
-  return null;
 }
 
 async function runSfCommand({ cmdArgs, cwd, artifactsDir, artifactBaseName, streamLiveOutput, onProgress }) {
@@ -85,7 +36,6 @@ async function runSfCommand({ cmdArgs, cwd, artifactsDir, artifactBaseName, stre
   let processError = null;
   let stdoutRemainder = "";
   let stderrRemainder = "";
-  let lastProgress = "";
   const consumeProgress = (value, isStderr) => {
     const incoming = (isStderr ? stderrRemainder : stdoutRemainder) + value;
     const normalized = stripAnsi(incoming).replace(/\r/g, "\n");
@@ -100,12 +50,10 @@ async function runSfCommand({ cmdArgs, cwd, artifactsDir, artifactBaseName, stre
       return;
     }
     for (const line of parts) {
-      const progress = normalizeDeployProgressLine(line);
-      if (!progress || progress === lastProgress) {
-        continue;
+      const text = line.trim();
+      if (text) {
+        onProgress(text);
       }
-      lastProgress = progress;
-      onProgress(progress);
     }
   };
 

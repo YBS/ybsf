@@ -11,7 +11,19 @@ async function promptYesNo(question) {
   });
   try {
     const answer = await new Promise((resolve) => {
-      rl.question(question, (value) => resolve(String(value || "").trim()));
+      let answered = false;
+      rl.question(question, (value) => {
+        answered = true;
+        resolve(String(value || "").trim());
+      });
+      // End of input (Ctrl-D, closed pipe) never calls the question callback;
+      // without this the process would exit silently with code 0. Treat it as "no".
+      rl.on("close", () => {
+        if (!answered) {
+          process.stdout.write("\n");
+          resolve("");
+        }
+      });
     });
     return /^y(?:es)?$/i.test(answer);
   } finally {

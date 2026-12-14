@@ -55,6 +55,18 @@ ybsf validate-deploy --target-org <org-alias> --test-level RunSpecifiedTests --t
 - `--skip-destructive` skips destructive candidate generation entirely, so no target-org manifest or `destructiveChanges.xml` is produced for the run
 - if `--skip-destructive` and `--apply-destructive` are both set, `--skip-destructive` wins
 
+## Progress Output
+While Salesforce CLI works, `ybsf` prints the current stage as it starts (`Preparing`, `Waiting for the org to respond`, `Deploying Metadata`, `Running Tests`) and a heartbeat every 15 seconds with the latest counts, for example:
+
+```text
+[validate-deploy] validate: Deploying Metadata | Components: 2174/3859 (56%) (2 minutes 0 seconds)
+[validate-deploy] validate: Running Tests | Successful: 12/40 (30%) | Failed: 1/40 (3%) (4 minutes 15 seconds)
+```
+
+`ybsf` runs every `sf` command with `CI=true` (plain line output that works through a pipe) and `COLUMNS`/`LINES` set (avoids a Salesforce CLI 2.16x file-handle leak when a terminal is attached). Values you already set in your environment are kept.
+
+If Salesforce CLI exits before the validation finishes, for example after a crash, `ybsf` says so, keeps polling `sf project deploy report` until the org finishes, and then prints the normal end-of-run summary. If the org reports success, the run succeeds with a warning that source tracking may not have been updated.
+
 ## End-Of-Run Status Summary
 After validation finishes, `ybsf` calls `sf project deploy report --job-id <deploy-id> --target-org <org-alias> --json` and prints a structured summary.
 
@@ -63,8 +75,8 @@ That summary includes:
 - deploy id
 - component counts
 - test counts
-- warnings, if any
-- component failures or test failures, if any
+- warnings, if any, including code coverage warnings by class name
+- component failures or test failures, if any; when neither exists, the failure summary lists the coverage warnings that caused it
 - aggregate Apex coverage when coverage data is returned
 
 ## `--debug` Troubleshooting

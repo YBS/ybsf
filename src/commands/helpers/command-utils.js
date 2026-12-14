@@ -11,8 +11,46 @@ function quoteCmdExeArg(value) {
   return `"${text.replace(/"/g, '""').replace(/%/g, "%%")}"`;
 }
 
+const SF_CHILD_DEFAULT_COLUMNS = "200";
+const SF_CHILD_DEFAULT_LINES = "50";
+
+/**
+ * Environment for every Salesforce CLI child process ybsf starts.
+ *
+ * ybsf always runs `sf` with stdout/stderr piped so it can parse progress and
+ * keep run artifacts. Newer Salesforce CLI releases (2.16x, Ink 7) behave badly
+ * in that setup:
+ *
+ * - `COLUMNS`/`LINES`: when stdout is piped, Ink asks the `terminal-size`
+ *   package for the width on every render. On macOS/Linux with a controlling
+ *   terminal it opens `/dev/tty` each time and never closes it, so `sf` leaks
+ *   thousands of file handles and eventually dies mid-deploy with
+ *   "kqueue(): Too many open files" / "fetch failed". `terminal-size` returns
+ *   early when both variables are set.
+ * - `CI`: with stdout piped, Ink 7 prints nothing until the command exits, so
+ *   ybsf would see no progress. In CI mode the CLI's multi-stage output writes
+ *   plain progress lines instead (available since 2024, so older CLIs too).
+ *
+ * Values the user already set are left alone.
+ */
+function buildSfChildEnv(env = process.env) {
+  const base = env || {};
+  const childEnv = { ...base };
+  if (!base.COLUMNS) {
+    childEnv.COLUMNS = SF_CHILD_DEFAULT_COLUMNS;
+  }
+  if (!base.LINES) {
+    childEnv.LINES = SF_CHILD_DEFAULT_LINES;
+  }
+  if (base.CI === undefined) {
+    childEnv.CI = "true";
+  }
+  return childEnv;
+}
+
 function buildSfCommandSpec(cmdArgs, platform = process.platform, env = process.env) {
   const sfCommand = getSfCommand(platform);
+  const childEnv = buildSfChildEnv(env);
   if (platform === "win32") {
     const command = env && env.ComSpec ? env.ComSpec : "cmd.exe";
     const commandLine = [sfCommand].concat((cmdArgs || []).map((value) => quoteCmdExeArg(value))).join(" ");
@@ -21,6 +59,7 @@ function buildSfCommandSpec(cmdArgs, platform = process.platform, env = process.
       args: ["/d", "/s", "/c", commandLine],
       options: {
         windowsVerbatimArguments: true,
+        env: childEnv,
       },
       sfCommand,
     };
@@ -28,7 +67,9 @@ function buildSfCommandSpec(cmdArgs, platform = process.platform, env = process.
   return {
     command: sfCommand,
     args: cmdArgs || [],
-    options: {},
+    options: {
+      env: childEnv,
+    },
     sfCommand,
   };
 }
@@ -61,6 +102,7 @@ function formatDuration(ms) {
 }
 
 module.exports = {
+  buildSfChildEnv,
   buildSfCommandSpec,
   formatSfCommandError,
   safeFileSuffix,

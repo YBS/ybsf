@@ -52,6 +52,32 @@ function buildCoverageSummary(runTestResult) {
   };
 }
 
+/**
+ * Format a warning from `sf project deploy report --json`. Coverage warnings are
+ * objects ({ id, name, namespace, message }); top-level warnings are strings.
+ */
+function formatWarning(warning) {
+  if (warning == null) {
+    return "";
+  }
+  if (typeof warning !== "object") {
+    return String(warning);
+  }
+  const name = warning.namespace ? `${warning.namespace}.${warning.name || ""}` : warning.name || warning.fullName || "";
+  const message = warning.message || warning.problem || "";
+  if (name && message) {
+    return `${name}: ${message}`;
+  }
+  if (message || name) {
+    return message || name;
+  }
+  try {
+    return JSON.stringify(warning);
+  } catch {
+    return String(warning);
+  }
+}
+
 function buildFailureLine(failure) {
   const type = failure.componentType || failure.type || "UnknownType";
   const name = failure.fullName || failure.name || failure.methodName || "UnknownName";
@@ -89,21 +115,21 @@ function summarizeDeployReport(reportJson) {
   if (warnings.length > 0) {
     lines.push(`report: Warnings (${warnings.length}):`);
     for (const warning of warnings) {
-      lines.push(`report:   ${String(warning)}`);
+      lines.push(`report:   ${formatWarning(warning)}`);
     }
   }
 
   if (coverageWarnings.length > 0) {
     lines.push(`report: Coverage warnings (${coverageWarnings.length}):`);
     for (const warning of coverageWarnings) {
-      lines.push(`report:   ${String(warning)}`);
+      lines.push(`report:   ${formatWarning(warning)}`);
     }
   }
 
   if (flowCoverageWarnings.length > 0) {
     lines.push(`report: Flow coverage warnings (${flowCoverageWarnings.length}):`);
     for (const warning of flowCoverageWarnings) {
-      lines.push(`report:   ${String(warning)}`);
+      lines.push(`report:   ${formatWarning(warning)}`);
     }
   }
 
@@ -141,15 +167,35 @@ function summarizeDeployReport(reportJson) {
       errorSummaryLines.push(`report:   ${buildFailureLine(failure)}`);
     }
   }
-  if (componentFailures.length === 0 && testFailures.length === 0 && warnings.length > 0) {
-    errorSummaryLines.push(`report: Warnings (${warnings.length}):`);
-    for (const warning of warnings) {
-      errorSummaryLines.push(`report:   ${String(warning)}`);
+  if (componentFailures.length === 0 && testFailures.length === 0) {
+    // Nothing failed outright, so the reason is usually coverage: name it.
+    if (coverageWarnings.length > 0) {
+      errorSummaryLines.push(`report: Coverage warnings (${coverageWarnings.length}):`);
+      for (const warning of coverageWarnings) {
+        errorSummaryLines.push(`report:   ${formatWarning(warning)}`);
+      }
+    }
+    if (flowCoverageWarnings.length > 0) {
+      errorSummaryLines.push(`report: Flow coverage warnings (${flowCoverageWarnings.length}):`);
+      for (const warning of flowCoverageWarnings) {
+        errorSummaryLines.push(`report:   ${formatWarning(warning)}`);
+      }
+    }
+    if (warnings.length > 0) {
+      errorSummaryLines.push(`report: Warnings (${warnings.length}):`);
+      for (const warning of warnings) {
+        errorSummaryLines.push(`report:   ${formatWarning(warning)}`);
+      }
+    }
+    if (report.errorMessage) {
+      errorSummaryLines.push(`report: ${report.errorMessage}`);
     }
   }
 
   return {
     status: String(report.status || "Unknown"),
+    done: report.done === true || report.done === "true",
+    success: report.success === true || report.success === "true",
     deployId: report.id || null,
     componentFailures,
     testFailures,
@@ -163,7 +209,31 @@ function summarizeDeployReport(reportJson) {
   };
 }
 
+/**
+ * One-line progress description from an in-flight `deploy report --json` result,
+ * used while ybsf polls a deploy the Salesforce CLI stopped watching.
+ */
+function describeDeployReportProgress(reportJson) {
+  const report = reportJson && reportJson.result ? reportJson.result : {};
+  const parts = [`Status: ${report.status || "Unknown"}`];
+  const componentsTotal = toInteger(report.numberComponentsTotal);
+  const testsTotal = toInteger(report.numberTestsTotal);
+  if (componentsTotal > 0) {
+    parts.push(`Components: ${toInteger(report.numberComponentsDeployed)}/${componentsTotal}`);
+  }
+  if (testsTotal > 0) {
+    parts.push(`Running Tests: ${toInteger(report.numberTestsCompleted)}/${testsTotal}`);
+    const testErrors = toInteger(report.numberTestErrors);
+    if (testErrors > 0) {
+      parts.push(`Failed: ${testErrors}/${testsTotal}`);
+    }
+  }
+  return parts.join(" | ");
+}
+
 module.exports = {
+  describeDeployReportProgress,
+  formatWarning,
   parseDeployIdFromText,
   summarizeDeployReport,
 };
