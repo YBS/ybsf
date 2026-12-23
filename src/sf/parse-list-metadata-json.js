@@ -1,13 +1,16 @@
-function parseListMetadataJson(rawJson) {
+function parseListMetadataRecords(rawJson) {
   const parsed = JSON.parse(rawJson);
   const result = parsed.result;
-  const rows = Array.isArray(result)
+  return Array.isArray(result)
     ? result
     : Array.isArray(result?.metadataObjects)
       ? result.metadataObjects
       : [];
+}
+
+function parseListMetadataJson(rawJson) {
   const names = [];
-  for (const row of rows) {
+  for (const row of parseListMetadataRecords(rawJson)) {
     const fullName = row?.fullName || row?.FullName || row?.fileName || row?.FileName;
     if (typeof fullName === "string" && fullName.trim().length > 0) {
       names.push(fullName.trim());
@@ -17,5 +20,6 @@ function parseListMetadataJson(rawJson) {
 }
 
 module.exports = {
+  parseListMetadataRecords,
   parseListMetadataJson,
 };

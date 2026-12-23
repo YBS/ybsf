@@ -9,6 +9,14 @@ Release process and branching conventions are described in [docs/release-process
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+If your config sets `includeManagedPackages=true`, the next retrieve can add or remove managed package components. Review the regenerated `manifest/package.xml` before you commit.
+
+### Fixed
+- Manifest generation now recognizes the package namespace in names that end in an API suffix, such as `ns__Object__c`. Previously `packageRules.namespaces` rules matched no managed objects or fields and missed most layouts, while top-level `mode: "all"` rules let in those components from every managed package in the org.
+- Packaged layouts are now retrieved. Salesforce lists them as `Object-Layout Name` but only retrieves `Object-ns__Layout Name`, so `ybsf` now adds the namespace when `includeManagedPackages=true`. Their profile layout assignments are kept as a result.
+
 ## [0.5.0] - 2026-12-14
 
 ### Fixed

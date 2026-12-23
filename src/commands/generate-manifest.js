@@ -3,7 +3,7 @@ const fs = require("fs");
 const { spawn } = require("child_process");
 const { loadConfig } = require("../config/load-config");
 const { writePackageXml } = require("../manifest/write-package-xml");
-const { parseListMetadataJson } = require("../sf/parse-list-metadata-json");
+const { parseListMetadataJson, parseListMetadataRecords } = require("../sf/parse-list-metadata-json");
 const {
   buildSfCommandSpec,
   safeFileSuffix,
@@ -16,6 +16,7 @@ const {
   buildProjectGenerateManifestArgs,
   parseDiscoveredPackageXml,
 } = require("./helpers/project-manifest-discovery");
+const { qualifyManagedLayoutMembers } = require("./helpers/managed-layouts");
 
 const FOLDERED_TYPES = new Set(["Report", "Dashboard", "Document", "EmailTemplate"]);
 const NON_DEPLOYABLE_FOLDER_MARKERS = new Set(["unfiled$public"]);
@@ -246,7 +247,7 @@ function parseNamespacePrefix(value) {
     return null;
   }
   const text = String(value);
-  const match = text.match(/^([A-Za-z0-9_]+)__(.+)$/);
+  const match = text.match(/^([A-Za-z0-9_]+?)__(.+)$/);
   if (!match) {
     return null;
   }
@@ -595,7 +596,7 @@ function parseDataQueryJson(rawJson) {
   return Array.isArray(records) ? records : [];
 }
 
-async function discoverTypeFromListMetadata(targetOrg, apiVersion, metadataType, step, runDir) {
+async function runListMetadata(targetOrg, apiVersion, metadataType, runDir) {
   const cmdArgs = [
     "org",
     "list",
@@ -608,13 +609,16 @@ async function discoverTypeFromListMetadata(targetOrg, apiVersion, metadataType,
     apiVersion,
     "--json",
   ];
-  const output = await runSfCommand({
+  return runSfCommand({
     cmdArgs,
     cwd: process.cwd(),
     artifactsDir: runDir,
     artifactBaseName: `org-list-metadata-${metadataType}`,
   });
-  return parseListMetadataJson(output);
+}
+
+async function discoverTypeFromListMetadata(targetOrg, apiVersion, metadataType, step, runDir) {
+  return parseListMetadataJson(await runListMetadata(targetOrg, apiVersion, metadataType, runDir));
 }
 
 async function discoverPersonAccountRecordTypeNames(targetOrg, step, runDir) {
@@ -974,6 +978,24 @@ async function runGenerateManifest({ configPath, outputPath, targetOrg, status, 
     } catch (err) {
       warnings.push(
         `Type ${metadataType}: fallback discovery failed via sf org list metadata (${err.message}).`
+      );
+    }
+  }
+
+  const discoveredLayouts = discoveredByType.get("Layout") || [];
+  if (config.packageRules.includeManagedPackages && discoveredLayouts.length > 0) {
+    try {
+      step("Resolving namespaces for managed package layouts");
+      const layoutRecords = parseListMetadataRecords(
+        await runListMetadata(targetOrg, config.apiVersion, "Layout", runDir)
+      );
+      discoveredByType.set(
+        "Layout",
+        qualifyManagedLayoutMembers(discoveredLayouts, layoutRecords).sort(salesforceLexSort)
+      );
+    } catch (err) {
+      warnings.push(
+        `Type Layout: could not resolve managed layout namespaces, so managed package layouts may not be retrieved (${err.message}).`
       );
     }
   }
