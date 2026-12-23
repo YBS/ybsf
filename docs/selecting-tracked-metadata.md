@@ -32,6 +32,8 @@ This lets you include or exclude entire folders, then optionally refine members 
 ### Control package metadata
 Use `packageRules` to decide whether managed or unlocked package metadata is eligible at all. If managed packages are enabled, only listed namespaces and listed metadata types are tracked.
 
+When you list packaged layouts by name, put the namespace on the layout name too: `ns__Object__c-ns__Layout Name`.
+
 ### Keep unwanted standard fields out
 Use `processingRules.excludeStandardFields` when Salesforce retrieve behavior brings standard-field references you do not want in the repo.
 

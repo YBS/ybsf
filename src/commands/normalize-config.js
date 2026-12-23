@@ -14,6 +14,7 @@ const {
   buildProjectGenerateManifestArgs,
   parseDiscoveredPackageXml,
 } = require("./helpers/project-manifest-discovery");
+const { unqualifyLayoutMember } = require("./helpers/managed-layouts");
 const { buildSfCommandSpec, formatSfCommandError } = require("./helpers/command-utils");
 
 const FOLDERED_TYPES = new Set(["Report", "Dashboard", "Document", "EmailTemplate"]);
@@ -268,7 +269,11 @@ function removeUndiscoveredMembers(config, discoveredByType, removedMembers) {
         nextMembers.push(text);
         continue;
       }
-      if (!discovered.members.has(normalized)) {
+      // Discovery lists managed layouts without the namespace on the layout name.
+      const isDiscovered =
+        discovered.members.has(normalized) ||
+        (typeName === "Layout" && discovered.members.has(unqualifyLayoutMember(normalized)));
+      if (!isDiscovered) {
         removedMembers.push(`${contextPrefix}${effective}`);
         continue;
       }

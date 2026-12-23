@@ -39,9 +39,10 @@ flowchart LR
 1. Discover metadata available in the target org while excluding config-disabled metadata types.
 2. Keep only metadata types where `enabled=true`.
 3. Apply `memberPolicy` or `folderPolicy` for each enabled type.
-4. Apply managed-package and unlocked-package rules from `packageRules`.
-5. Apply object-scope rules so child metadata only survives when its parent object scope is in range.
-6. Write a sorted `package.xml` with explicit members only.
+4. When managed packages are included, add the namespace to packaged layout names (`ns__Object__c-ns__Layout Name`), which Salesforce requires for retrieve.
+5. Apply managed-package and unlocked-package rules from `packageRules`.
+6. Apply object-scope rules so child metadata only survives when its parent object scope is in range.
+7. Write a sorted `package.xml` with explicit members only.
 
 ## What To Tune In The Config
 - `metadataTypes[].enabled`
